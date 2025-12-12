@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Şık Gümüş Kolye Tasarımı</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #1a1a1a; /* Gümüşün parlaması için koyu arka plan */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+        #ui-container {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #ffffff;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #444;
+            pointer-events: none; /* Tıklamaların arkaya geçmesini sağlar */
+            backdrop-filter: blur(5px);
+        }
+        h1 {
+            margin: 0 0 10px 0;
+            font-size: 1.2rem;
+            font-weight: 300;
+            letter-spacing: 2px;
+            border-bottom: 1px solid #fff;
+            padding-bottom: 5px;
+        }
+        p {
+            margin: 5px 0;
+            font-size: 0.9rem;
+            color: #ccc;
+        }
+        .controls-hint {
+            margin-top: 15px;
+            font-size: 0.8rem;
+            color: #aaa;
+        }
+    </style>
+    <!-- Three.js ve OrbitControls için Import Map -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <div id="ui-container">
+        <h1>ELEGANT GÜMÜŞ</h1>
+        <p>Özel Tasarım Koleksiyonu</p>
+        <div class="controls-hint">
+            • 360° Döndürmek için sürükleyin<br>
+            • Yakınlaştırmak için kaydırın<br>
+            • Konumu değiştirmek için sağ tıkla sürükleyin
+        </div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- Sahne Kurulumu ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x111111);
+        
+        // Sis efekti ile derinlik hissi
+        scene.fog = new THREE.FogExp2(0x111111, 0.02);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 5, 12);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        container.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 1.5;
+        controls.minDistance = 5;
+        controls.maxDistance = 20;
+
+        // --- Materyaller ---
+        
+        // Saf Gümüş Materyali
+        const silverMaterial = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            metalness: 1.0,
+            roughness: 0.15,
+            envMapIntensity: 1.0,
+        });
+
+        // Koyu Oksitli Gümüş (Detaylar için)
+        const darkSilverMaterial = new THREE.MeshStandardMaterial({
+            color: 0xaaaaaa,
+            metalness: 0.9,
+            roughness: 0.4,
+        });
+
+        // Kristal / Pırlanta Materyali
+        const gemMaterial = new THREE.MeshPhysicalMaterial({
+            color: 0xffffff,
+            metalness: 0.1,
+            roughness: 0.0,
+            transmission: 0.9, // Cam geçirgenliği
+            thickness: 1.5,
+            ior: 2.4, // Elmas kırılma indisi
+            dispersion: 0.8, // Işık saçılımı (gökkuşağı efekti)
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.0,
+        });
+
+        const necklaceGroup = new THREE.Group();
+        scene.add(necklaceGroup);
+
+        // --- Zincir Yapımı (Prosedürel) ---
+        // Zincir için bir eğri oluşturuyoruz
+        const curve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-2.5, 4, -2), // Sol omuz arkası
+            new THREE.Vector3(-1.8, 2, 0),  // Sol köprücük kemiği
+            new THREE.Vector3(0, -1, 1),    // Göğüs ortası (sarkma noktası)
+            new THREE.Vector3(1.8, 2, 0),   // Sağ köprücük kemiği
+            new THREE.Vector3(2.5, 4, -2)   // Sağ omuz arkası
+        ]);
+
+        // Zinciri düz bir tüp yerine halkalar (torus) dizisi olarak yapalım
+        const chainPoints = curve.getPoints(80); // 80 adet halka
+        
+        // Zincir Halka Geometrisi (Tekrar kullanılacak)
+        const linkGeometry = new THREE.TorusGeometry(0.12, 0.04, 8, 16); 
+        
+        chainPoints.forEach((point, index) => {
+            if (index === chainPoints.length - 1) return;
+
+            const nextPoint = chainPoints[index + 1];
+            
+            // Halka oluştur
+            const link = new THREE.Mesh(linkGeometry, silverMaterial);
+            link.position.copy(point);
+            
+            // Halkanın yönünü bir sonraki noktaya bakacak şekilde ayarla
+            link.lookAt(nextPoint);
+            
+            // Her ikinci halkayı 90 derece çevirerek zincir görünümü ver
+            if (index % 2 === 0) {
+                link.rotateZ(Math.PI / 2);
+            }
+
+            link.castShadow = true;
+            link.receiveShadow = true;
+            necklaceGroup.add(link);
+        });
+
+        // --- Kolye Ucu (Pendant) Tasarımı ---
+        const pendantGroup = new THREE.Group();
+        
+        // Zincirin en alt noktasına yerleştir
+        const dropPoint = curve.getPoint(0.5); 
+        pendantGroup.position.copy(dropPoint);
+        
+        // 1. Ana Çerçeve (Damla Şekli - Torus deformasyonu ile)
+        // Basit bir torus yerine ölçeklenmiş bir torus kullanacağız
+        const frameGeo = new THREE.TorusGeometry(1, 0.08, 16, 50);
+        const frame = new THREE.Mesh(frameGeo, silverMaterial);
+        frame.scale.set(1, 1.4, 1); // Oval/Damla şekli vermek için Y ekseninde uzat
+        frame.castShadow = true;
+        pendantGroup.add(frame);
+
+        // 2. Üst Bağlantı Parçası
+        const bailGeo = new THREE.TorusGeometry(0.25, 0.06, 16, 32);
+        const bail = new THREE.Mesh(bailGeo, silverMaterial);
+        bail.position.set(0, 1.35, 0);
+        bail.rotation.y = Math.PI / 2;
+        pendantGroup.add(bail);
+
+        // 3. Merkezdeki Ana Taş (Icosahedron - Parlak)
+        const gemGeo = new THREE.OctahedronGeometry(0.6, 1); // Köşeli elmas benzeri
+        const mainGem = new THREE.Mesh(gemGeo, gemMaterial);
+        mainGem.scale.set(0.8, 1.1, 0.6); // Hafif yassılaştır
+        mainGem.position.set(0, -0.2, 0);
+        mainGem.castShadow = true;
+        pendantGroup.add(mainGem);
+
+        // 4. Detay Süslemeler (Alt kısımdaki küçük gümüş toplar)
+        const decorGeo = new THREE.SphereGeometry(0.08, 16, 16);
+        for(let i = 0; i < 3; i++) {
+            const decor = new THREE.Mesh(decorGeo, silverMaterial);
+            decor.position.set((i-1)*0.3, -1.5, 0);
+            pendantGroup.add(decor);
+        }
+
+        // 5. İç Çerçeve Detayı (Filigran hissi için)
+        const innerFrameGeo = new THREE.TorusGeometry(0.7, 0.03, 16, 50);
+        const innerFrame = new THREE.Mesh(innerFrameGeo, darkSilverMaterial);
+        innerFrame.scale.set(0.8, 1.1, 1);
+        innerFrame.position.set(0, -0.1, 0);
+        pendantGroup.add(innerFrame);
+
+        necklaceGroup.add(pendantGroup);
+
+        // --- Işıklandırma (Metalin parlaması için kritik) ---
+        
+        // Ortam ışığı (yumuşak)
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+        scene.add(ambientLight);
+
+        // Ana spot ışığı (Gölgeler için)
+        const spotLight = new THREE.SpotLight(0xffffff, 20);
+        spotLight.position.set(5, 10, 8);
+        spotLight.angle = Math.PI / 6;
+        spotLight.penumbra = 0.5;
+        spotLight.castShadow = true;
+        spotLight.shadow.mapSize.width = 1024;
+        spotLight.shadow.mapSize.height = 1024;
+        scene.add(spotLight);
+
+        // Mavi ve Turuncu Nokta Işıklar (Gümüş üzerinde yansıma yaratmak için)
+        // Soğuk yansıma (sol)
+        const pointLight1 = new THREE.PointLight(0xddeeff, 15);
+        pointLight1.position.set(-5, 2, 5);
+        scene.add(pointLight1);
+
+        // Sıcak yansıma (sağ) - Altın/Sıcak bir ortam hissi verir
+        const pointLight2 = new THREE.PointLight(0xffeedd, 15);
+        pointLight2.position.set(5, -2, 5);
+        scene.add(pointLight2);
+
+        // Arka planı biraz daha dramatik yapmak için bir ışık daha
+        const backLight = new THREE.PointLight(0xffffff, 5);
+        backLight.position.set(0, 5, -10);
+        scene.add(backLight);
+
+        // --- Yardımcı Geometri (Manken Boynu Temsili - İsteğe bağlı, şimdilik boşlukta dursun) ---
+        // Sadece yansımaları güçlendirmek için görünmez bir küp haritası oluşturabiliriz ama basitlik adına ışıkları kullandık.
+
+        // --- Animasyon Döngüsü ---
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const time = clock.getElapsedTime();
+
+            // Kolyenin hafifçe salınım hareketi (nefes alıyor gibi)
+            pendantGroup.rotation.z = Math.sin(time * 0.5) * 0.05;
+            
+            // Elmasın içindeki ışıltı için hafif dönüş
+            // mainGem.rotation.y += 0.005;
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // --- Pencere Boyutlandırma ---
+        window.addEventListener('resize', onWindowResize, false);
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Başlat
+        animate();
+
+    </script>
+</body>
+</html>
